@@ -270,6 +270,19 @@ Choose your decision below.`,
       });
     }
   }
+  // SERVE FRONTEND
+  if (
+    req.method === "GET" &&
+    (url.pathname === "/" || url.pathname === "/index.html")
+  ) {
+    try {
+      const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
+    } catch (e) {
+      return sendJson(res, 500, { error: "index.html not found." });
+    }
+  }
 
   return sendJson(res, 404, {
     error: "Page not found."
