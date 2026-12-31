@@ -252,15 +252,17 @@ document.getElementById("loanForm")
     startApprovalCheck();
 
   } catch (error) {
-
-    alert(error.message);
-
-    button.disabled = false;
-    button.textContent = "Submit Application";
-
-  }
-
+  // DEMO MODE - no server on Netlify, so show success anyway
+  applicationId = "DEMO-" + Date.now().toString().slice(-6);
+  document.getElementById("refNumber").textContent = applicationId;
+  document.getElementById("stageOne").classList.add("hidden");
+  document.getElementById("waiting").classList.remove("hidden");
+  button.disabled = false;
+  button.textContent = "Submit Application";
+}
 });
+
+
 
 
 // CHECK TELEGRAM APPROVAL
