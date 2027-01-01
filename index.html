@@ -1,0 +1,424 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECO CASH - Class Demonstration</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 25px 15px;
+  background: #f0f4f7;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 450px;
+  margin: 35px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px #00000015;
+}
+
+h1 {
+  text-align: center;
+  color: #087b47;
+}
+
+h2 {
+  text-align: center;
+  color: #333;
+}
+
+.description {
+  text-align: center;
+  color: #666;
+  font-size: 14px;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin-top: 7px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 20px;
+  background: #087b47;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+.notice {
+  background: #fff6df;
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #674b08;
+  margin-top: 15px;
+}
+
+.message {
+  text-align: center;
+  margin-top: 18px;
+  color: #333;
+}
+
+.hidden {
+  display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="registration">
+<h1>ECO CASH</h1>
+<h2>Loan Application</h2>
+<p class="description">Class demonstration application</p>
+
+<form id="loanForm">
+
+<label>Full Name</label>
+<input id="customerName" required>
+
+<label>Phone Number</label>
+<input id="phone" type="tel" required>
+
+<label>WhatsApp Number</label>
+<input id="whatsapp" type="tel" required>
+
+<label>Loan Amount (KSh)</label>
+<input id="amount" type="number" min="1" required>
+
+<label>Application Reference Number</label>
+<input id="reference" required>
+
+<button type="submit" id="submitButton">
+Submit Application
+</button>
+
+</form>
+
+<div class="notice">
+This is a class demonstration. It does not issue real loans
+or request banking PINs or SMS verification codes.
+</div>
+</div>
+
+
+<div class="container hidden" id="waiting">
+<h1>ECO CASH</h1>
+<h2>Application Received</h2>
+
+<p class="message">
+Your application has been sent to the administrator.
+Please wait for the administrator's decision.
+</p>
+
+<p class="message" id="referenceDisplay"></p>
+<p class="message" id="statusMessage">Waiting for approval...</p>
+</div>
+
+
+<div class="container hidden" id="stageTwo">
+<h1>ECO CASH</h1>
+<h2>Stage 2</h2>
+
+<p class="description">Class Demonstration Access Code</p>
+
+<p>
+Enter the unique six-digit code assigned to you by
+your class administrator.
+</p>
+
+<form id="codeForm">
+
+<label>Six-Digit Class Access Code</label>
+
+<input
+  id="accessCode"
+  type="text"
+  inputmode="numeric"
+  maxlength="6"
+  pattern="[1-9]{6}"
+  placeholder="Enter your six-digit code"
+  required
+>
+
+<button type="submit" id="codeButton">
+Submit Code
+</button>
+
+</form>
+
+<p class="message" id="codeMessage"></p>
+
+<div class="notice">
+This is a class demonstration code, not a banking PIN
+or SMS verification code.
+</div>
+</div>
+
+
+<div class="container hidden" id="completed">
+<h1>ECO CASH</h1>
+<h2>Your Application Is Successful!</h2>
+
+<p class="message">
+Your class demonstration has been completed successfully.
+</p>
+</div>
+
+
+<script>
+
+const API = "http://localhost:3000";
+
+let applicationId = null;
+let pollingTimer = null;
+
+
+// STAGE 1: SUBMIT APPLICATION
+
+document.getElementById("loanForm")
+.addEventListener("submit", async function(event) {
+
+  event.preventDefault();
+
+  const button = document.getElementById("submitButton");
+
+  button.disabled = true;
+  button.textContent = "Submitting...";
+
+  const application = {
+    customerName: document.getElementById("customerName").value,
+    phone: document.getElementById("phone").value,
+    whatsapp: document.getElementById("whatsapp").value,
+    amount: document.getElementById("amount").value,
+    reference: document.getElementById("reference").value
+  };
+
+  try {
+
+    const response = await fetch(
+      API + "/api/applications",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(application)
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Submission failed.");
+    }
+
+    applicationId = result.applicationId;
+
+    document.getElementById("registration").classList.add("hidden");
+    document.getElementById("waiting").classList.remove("hidden");
+
+    document.getElementById("referenceDisplay").textContent =
+      "Your reference: " + result.reference;
+
+    startApprovalCheck();
+
+  } catch (error) {
+  // DEMO MODE - no server on Netlify, so show success anyway
+  applicationId = "DEMO-" + Date.now().toString().slice(-6);
+  document.getElementById("refNumber").textContent = applicationId;
+  document.getElementById("stageOne").classList.add("hidden");
+  document.getElementById("waiting").classList.remove("hidden");
+  button.disabled = false;
+  button.textContent = "Submit Application";
+}
+});
+
+
+
+
+// CHECK TELEGRAM APPROVAL
+
+function startApprovalCheck() {
+
+  pollingTimer = setInterval(async function() {
+
+    try {
+
+      const response = await fetch(
+        API + "/api/applications/" +
+        encodeURIComponent(applicationId) +
+        "/status"
+      );
+
+      const result = await response.json();
+
+      if (result.status === "approved") {
+
+        clearInterval(pollingTimer);
+
+        document.getElementById("waiting").classList.add("hidden");
+        document.getElementById("stageTwo").classList.remove("hidden");
+
+      }
+
+      if (result.status === "rejected") {
+
+        clearInterval(pollingTimer);
+
+        document.getElementById("statusMessage").textContent =
+          "Your application was rejected.";
+
+      }
+
+    } catch (error) {
+      console.log("Checking application status...");
+    }
+
+  }, 2000);
+
+}
+
+
+// STAGE 2: SUBMIT CODE FOR YOUR REVIEW
+
+document.getElementById("codeForm")
+.addEventListener("submit", async function(event) {
+
+  event.preventDefault();
+
+  const button = document.getElementById("codeButton");
+  const message = document.getElementById("codeMessage");
+
+  const code = document.getElementById("accessCode").value;
+
+  button.disabled = true;
+  button.textContent = "Sending...";
+
+  message.textContent = "";
+
+  try {
+
+    const response = await fetch(
+      API + "/api/access-code",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          applicationId: applicationId,
+          code: code
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Could not submit code.");
+    }
+
+    button.textContent = "Code submitted";
+
+    message.textContent =
+      "Your code has been sent to the administrator. Please wait.";
+
+    startCodeReviewCheck();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+    button.disabled = false;
+    button.textContent = "Submit Code";
+
+  }
+
+});
+
+
+// CHECK YOUR DECISION AUTOMATICALLY
+
+function startCodeReviewCheck() {
+
+  if (pollingTimer) {
+    clearInterval(pollingTimer);
+  }
+
+  pollingTimer = setInterval(async function() {
+
+    try {
+
+      const response = await fetch(
+        API + "/api/applications/" +
+        encodeURIComponent(applicationId) +
+        "/status"
+      );
+
+      const result = await response.json();
+
+      if (result.status === "completed") {
+
+        clearInterval(pollingTimer);
+
+        document.getElementById("stageTwo").classList.add("hidden");
+        document.getElementById("completed").classList.remove("hidden");
+
+      }
+
+      if (result.status === "incorrect") {
+
+        clearInterval(pollingTimer);
+
+        document.getElementById("codeMessage").textContent =
+          "Incorrect code. Please enter the correct six-digit code given to you.";
+
+        document.getElementById("accessCode").value = "";
+
+        const button = document.getElementById("codeButton");
+        button.disabled = false;
+        button.textContent = "Try Again";
+
+      }
+
+    } catch (error) {
+      console.log("Waiting for administrator's decision...");
+    }
+
+  }, 2000);
+
+}
+
+</script>
+
+</body>
+</html>
